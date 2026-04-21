@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>分布感知口令哈希系统</title>
+<style>
+  :root{
+    /* --- (已修改) 黑白(灰)渐变主题 --- */
+    --bg-start: #004085; /* 渐变起始色*/
+    --bg-end: #7e57c2;   /* 渐变结束色 */
+    
+    --card-bg: #1a1a1a;     /* 登录框背景 */
+    --panel: #101010;       /* 输入框背景 */
+    --border: #333333;      /* 边框颜色 */
+    --input-border: #444444; /* 输入框边框 */
+    --txt: #e0e0e0;         /* 主要文字颜色 (浅灰) */
+    --muted: #888888;       /* 次要/提示文字 (中灰) */
+    
+    --accent: #7e57c2;      /* 强调色 (更亮的紫色) */
+    --accent-hover: #673ab7;
+    --accent-light: #c1a2f5; 
+
+    /* --- 强度条颜色 (保持不变) --- */
+    --ok: #34d399;   
+    --warn: #f59e0b; 
+    --bad: #ef4444;  
+  }
+  *{box-sizing:border-box}
+  html, body { 
+    height: 100%; 
+    margin: 0; 
+    overflow: hidden; 
+  }
+  body{
+    /* (已修改) 黑白(灰)渐变 */
+    background: linear-gradient(to bottom, var(--bg-start), var(--bg-end));
+    background-repeat: no-repeat;
+    background-attachment: fixed; /* 确保渐变铺满全屏 */
+
+    color:var(--txt); /* 默认文字颜色设为浅色 */
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+    display: flex;
+    flex-direction: column; 
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* --- (已修改) 页面顶部通栏 --- */
+  .page-header {
+    width: 100%;
+    padding: 50px 30px; /* 增加上方边距 */
+    display: flex;
+    justify-content: center; /* 标题居中 */
+    align-items: center;
+    background: transparent; /* 改为背景色(透明) */
+    min-height: 57px; 
+  }
+  
+  /* --- (已修改) 艺术字标题 --- */
+  .header-left { 
+    font-size: 52px; /* 标题大小二倍 */
+    font-weight: 700; /* 加粗 */
+    
+    /* (已修改) 切换为楷体艺术字 */
+    font-family: 'KaiTi', 'STKaiti', 'SimSun', serif; /* 使用楷体模拟艺术字 */
+    color: var(--txt); /* 使用标准浅色文字 */
+    text-shadow: 0 1px 3px rgba(0,0,0,0.2); /* 增加一点微妙阴影 */
+  }
+
+  /* --- (已修改) 主内容区 (居中) --- */
+  .main-content {
+    flex: 1; 
+    display: flex; 
+    align-items: flex-start;
+    padding-top: 50px;
+    justify-content: center; /* (已修改) 登录框居中 */
+    width: 100%;
+    height: calc(100vh - 100px); /* 减去 header 的高度(含padding) */
+  }
+
+
+  /* --- (已修改) 登录表单容器 (毛玻璃效果) --- */
+  .login-container {
+    max-width: 460px;
+    padding: 40px 45px;
+    
+    /* (已修改) 玻璃效果 */
+    background-color: rgba(26, 26, 26, 0.5); /* 半透明背景 (#1a1a1a at 50%) */
+    backdrop-filter: blur(10px); /* 模糊背景 */
+    -webkit-backdrop-filter: blur(10px); /* 兼容 Safari */
+    
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); /* 暗色主题阴影 */
+    
+    /* (已修改) 玻璃边框 */
+    border: 1px solid rgba(255, 255, 255, 0.1); 
+    
+    width: 100%;
+  }
+  
+  /* (已修改) 表单顶部的 Tab - 居中 */
+  .form-tabs {
+    display: flex;
+    justify-content: center; 
+    border-bottom: 2px solid var(--accent); /* 紫线 */
+    margin-bottom: 30px;
+  }
+  .form-tabs span {
+    padding: 0 5px 15px 5px;
+    font-size: 25px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .form-tabs span.active {
+    color: var(--accent);
+  }
+
+  /* 输入框组 */
+  .input-group { position: relative; margin-bottom: 25px; }
+  .input-group label { display: block; color: var(--muted); margin-bottom: 8px; font-size: 14px; font-weight: 500; }
+  
+  /* (已修改) 输入框样式 (暗色) */
+  .input-field, .pwd { 
+    width: 100%; 
+    height: 48px; 
+    border-radius: 10px; 
+    background: var(--panel); 
+    border: 1px solid var(--input-border); 
+    color: var(--txt); 
+    padding: 0 15px; 
+    font-size: 16px; 
+    outline: none; 
+    transition: border-color .2s, box-shadow .2s; 
+  }
+  .pwd { padding-right: 50px; }
+  .input-field:focus, .pwd:focus { 
+    border-color: var(--accent); 
+    box-shadow: 0 0 0 3px rgba(126, 87, 194, 0.2); 
+  }
+
+  /* 眼睛按钮 (颜色来自 --muted) */
+  .pwd::-ms-reveal { display: none; }
+  .eye{ position: absolute; right: 8px; bottom: 5px; background: transparent; border: none; color: var(--muted); border-radius: 8px; height: 38px; width: 38px; cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center; }
+  .eye:hover { color: var(--accent); }
+  .eye[aria-pressed="true"]{ color: var(--accent); }
+  
+  /* 强度条 */
+  #strength-meter { 
+    margin-top: -15px; 
+    margin-bottom: 20px; 
+    height: auto; 
+    opacity: 0; 
+    transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out; 
+    visibility: hidden; 
+    transform: translateY(-5px); 
+  }
+  #strength-meter.visible { opacity: 1; visibility: visible; transform: translateY(0); }
+  .bar{ height: 6px; border-radius: 3px; background: var(--input-border); margin-top: 5px; overflow: hidden; }
+  .bar > span{ display: block; height: 100%; border-radius: 3px; background: var(--bad); width: 0%; transition: width 0.3s ease-out, background-color 0.3s ease-in-out; }
+  #bar.weak   { background: var(--bad); }
+  #bar.mid    { background: var(--warn); }
+  #bar.strong { background: var(--ok); }
+  #strength-text { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 13px; }
+  #levelText { font-weight: 600; display: flex; align-items: center; gap: 5px; }
+  #levelText .shield-icon { font-size: 1.1em; vertical-align: middle; }
+  #scoreText { color: var(--muted); }
+  #levelText.weak   { color: var(--bad); }
+  #levelText.mid    { color: var(--warn); }
+  #levelText.strong { color: var(--ok); }
+
+  /* 复选框组 (颜色来自 --muted 和 --accent) */
+  .checkbox-group {
+    display: flex;
+    align-items: center;
+    font-size: 16px;
+    color: white;
+    margin-bottom: 15px;
+  }
+  .checkbox-group label {
+    cursor: pointer;
+    margin-left: 8px;
+  }
+  .checkbox-group a {
+    color: #FF7F00;
+    text-decoration: none;
+  }
+  .checkbox-group a:hover { text-decoration: underline; }
+  #remember-group {
+    margin-bottom: 25px;
+  }
+  .checkbox-group input[type="checkbox"] {
+    transform: scale(1.1);
+    vertical-align: middle;
+    cursor: pointer;
+  }
+
+  /* 按钮组 */
+  .button-group { margin-top: 5px; display: flex; gap: 15px; }
+  
+  /* 按钮样式 (主按钮不变) */
+  .btn { 
+    flex: 1; 
+    height: 48px; 
+    padding: 0 20px; 
+    border: none; 
+    border-radius: 10px; 
+    background: var(--accent); 
+    color: #fff; 
+    font-weight: 600; 
+    font-size: 16px; 
+    cursor: pointer; 
+    transition: transform 0.1s ease, background 0.2s ease; 
+  }
+  .btn:hover {
+    background: var(--accent-hover);
+  }
+  .btn:active{ transform: translateY(1px); }
+  
+  /* (已修改) 注册按钮 (暗色) */
+  .btn.secondary { 
+    background: var(--panel); 
+    border: 1px solid var(--input-border); 
+    color: var(--txt); 
+  }
+  .btn.secondary:hover { 
+    background: #2a2a2a; /* 稍亮的暗色 */
+  }
+
+  /* 概率显示 (颜色来自 --muted) */
+  #prob-display { font-size: 12px; color: var(--muted); margin-top: 8px; text-align: right; opacity: 0.7; height: 1.2em; }
+
+  /* (已删除) 艺术字动画 */
+
+  /* 【新增】用于在表单内显示消息的样式 */
+  .form-message {
+    padding: 12px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    text-align: center;
+    font-weight: 500;
+    display: none; /* 初始隐藏 */
+    opacity: 0;
+    transition: opacity 0.3s;
+    font-size: 14px;
+  }
+  .form-message.visible {
+      display: block;
+      opacity: 1;
+  }
+  .form-message.success {
+    background-color: rgba(52, 211, 153, 0.15); /* 绿色背景 */
+    color: var(--ok);
+  }
+  .form-message.error {
+    background-color: rgba(239, 68, 68, 0.15); /* 红色背景 */
+    color: var(--bad);
+  }
+
+</style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div class="header-left">分布感知口令哈希函数</div>
+  </header>
+
+  <main class="main-content">
+    
+    <div class="login-container">
+      
+      <div class="form-tabs">
+        <span class="active">账号密码</span>
+      </div>
+
+      <form id="loginForm" autocomplete="off">
+        
+        <!-- 【新增】消息显示区域 -->
+        <div id="form-message" class="form-message"></div>
+
+        <div class="input-group">
+          <input id="username" class="input-field" type="text" placeholder="请输入用户名/邮箱" />
+        </div>
+        
+        <div class="input-group">
+          <input id="pwd" class="pwd" type="password" placeholder="请输入密码..." />
+          <button id="toggle" type="button" class="eye" aria-pressed="false" title="显示/隐藏">👁</button>
+        </div>
+
+        <div id="strength-meter">
+            <div class="bar"><span id="bar"></span></div>
+            <div id="strength-text">
+                <span id="levelText"></span>
+                <span id="scoreText"></span>
+            </div>
+            <div id="prob-display"></div>
+        </div>
+
+        <div class="checkbox-group" id="agree-group">
+          <input type="checkbox" id="agree" name="agree">
+          <label for="agree">
+            我已阅读并同意 <a href="#">用户协议</a> 和 <a href="#">隐私政策</a>
+          </label>
+        </div>
+
+        <div class="checkbox-group" id="remember-group">
+          <input type="checkbox" id="remember" name="remember">
+          <label for="remember">记住我的登录账号</label>
+        </div>
+
+        <div class="button-group">
+            <button id="loginBtn" class="btn" type="submit">登录</button>
+            <button id="registerBtn" class="btn secondary" type="button">注册</button>
+        </div>
+      </form>
+    </div>
+
+  </main>
+
+  <script>
+  const $ = (s) => document.querySelector(s);
+  
+  const usernameInput = $('#username');
+  const pwdInput = $('#pwd');
+  const eyeButton = $('#toggle');
+  const loginForm = $('#loginForm');
+  const strengthMeter = $('#strength-meter');
+  const probDisplay = $('#prob-display');
+  const scoreDisplay = $('#scoreText');
+  const levelDisplay = $('#levelText');
+  const barElement = $('#bar');
+  const loginButton = $('#loginBtn');
+  const registerButton = $('#registerBtn');
+  const rememberCheckbox = $('#remember');
+  const agreeCheckbox = $('#agree');
+  const formMessage = $('#form-message'); // 【新增】
+
+  let debounceTimer;
+  let messageTimer; // 【新增】
+  let weakPasswordConfirmation = false; // 【新增】用于弱密码二次确认
+
+  // 【新增】显示消息的函数
+  function showMessage(message, type = 'error') {
+    clearTimeout(messageTimer);
+    formMessage.textContent = message;
+    formMessage.className = `form-message ${type} visible`;
+    
+    // 5秒后自动隐藏消息
+    messageTimer = setTimeout(() => {
+      formMessage.className = 'form-message';
+    }, 5000);
+  }
+
+  // 【新增】清除消息的函数
+  function clearMessage() {
+    if (formMessage.classList.contains('visible')) {
+      formMessage.className = 'form-message';
+    }
+  }
+
+  // 当用户开始输入时，清除旧消息
+  usernameInput.addEventListener('input', clearMessage);
+  
+  eyeButton.addEventListener('click', () => {
+    const isText = pwdInput.type === 'text';
+    pwdInput.type = isText ? 'password' : 'text';
+    eyeButton.setAttribute('aria-pressed', String(!isText));
+  });
+
+  pwdInput.addEventListener('input', () => {
+    clearMessage(); // 清除旧消息
+    weakPasswordConfirmation = false; // 重置弱密码确认状态
+
+    const password = pwdInput.value;
+    clearTimeout(debounceTimer);
+    if (password.length === 0) {
+      strengthMeter.classList.remove('visible');
+      probDisplay.textContent = ''; scoreDisplay.textContent = ''; levelDisplay.textContent = '';
+      barElement.style.width = '0%'; barElement.className = ''; levelDisplay.className = '';
+      levelDisplay.innerHTML = ''; 
+      return;
+    }
+
+    if (!strengthMeter.classList.contains('visible')) {
+        strengthMeter.classList.add('visible');
+    }
+
+    // 【新增】字符合法性校验
+    const legalCharRegex = /^[ -~]*$/; // 仅允许所有可打印的ASCII字符
+    if (!legalCharRegex.test(password)) {
+      levelDisplay.innerHTML = `<span class="shield-icon" style="color:var(--bad);">❌</span> 包含不合法字符`;
+      levelDisplay.className = 'weak';
+      scoreDisplay.textContent = ''; 
+      probDisplay.textContent = ''; 
+      barElement.style.width = '5%'; 
+      barElement.className = 'weak';
+      return; 
+    }
+
+    if (password.length < 6) {
+      levelDisplay.innerHTML = `<span class="shield-icon" style="color:var(--bad);">❌</span> 长度至少6位`;
+      levelDisplay.className = 'weak';
+      scoreDisplay.textContent = ''; 
+      probDisplay.textContent = ''; 
+      barElement.style.width = '5%'; 
+      barElement.className = 'weak';
+      return; 
+    }
+
+    levelDisplay.innerHTML = '评估中...'; 
+    levelDisplay.className = '';
+    scoreDisplay.textContent = ''; probDisplay.textContent = '';
+    barElement.style.width = '0%'; barElement.className = '';
+    debounceTimer = setTimeout(() => { scoreOnce(password); }, 300);
+  });
+
+  async function scoreOnce(pw) {
+    strengthMeter.classList.add('visible');
+    try {
+      const response = await fetch(`/api/score?pwd=${encodeURIComponent(pw)}`);
+      const data = await response.json();
+      if (!response.ok) { throw new Error(data.error || '服务错误'); }
+
+      if (data.error) {
+        let errorMessage = '评估失败';
+        if (data.error === 'password_too_short') {
+          errorMessage = '长度至少6位';
+        } else if (data.error === 'password_in_blacklist') {
+          errorMessage = '密码在黑名单中';
+        }
+        levelDisplay.innerHTML = `<span class="shield-icon" style="color:var(--bad);">❌</span> ${errorMessage}`;
+        levelDisplay.className = 'weak';
+        scoreDisplay.textContent = ''; 
+        probDisplay.textContent = ''; 
+        barElement.style.width = '5%'; 
+        barElement.className = 'weak';
+        return; 
+      }
+      
+      probDisplay.textContent = data.probability_str ? `被攻破概率 ≈ ${data.probability_str}` : '';
+      const score = Number(data.score ?? 0);
+      scoreDisplay.textContent = `评分: ${score}/100`; 
+
+      // 【重要修改】根据新的前端评分标准来决定等级和样式
+      let level;
+      let levelClass;
+      if (score > 85) {
+          level = '强';
+          levelClass = 'strong';
+      } else if (score >= 40) {
+          level = '中';
+          levelClass = 'mid';
+      } else {
+          level = '弱';
+          levelClass = 'weak';
+      }
+
+      let shieldIcon = '🛡️'; 
+      levelDisplay.innerHTML = `<span class="shield-icon">${shieldIcon}</span> 强度: ${level}`; 
+      levelDisplay.className = levelClass; 
+      barElement.className = levelClass; 
+      const barWidth = Math.max(5, Math.min(100, score));
+      barElement.style.width = `${barWidth}%`; 
+    } catch (error) {
+      console.error('强度评估失败:', error);
+      levelDisplay.innerHTML = `<span class="shield-icon" style="color:var(--bad);">❌</span> 评估失败`;
+      levelDisplay.className = 'weak'; 
+      scoreDisplay.textContent = ''; probDisplay.textContent = '';
+      barElement.style.width = '5%'; barElement.className = 'weak';
+    }
+  }
+
+  loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = usernameInput.value.trim();
+      const password = pwdInput.value;
+      if (!username || !password) { showMessage('请输入用户名和密码！'); return; }
+
+      if (!agreeCheckbox.checked) {
+          showMessage('请阅读并同意用户协议和隐私政策');
+          return;
+      }
+
+      try {
+          const formData = new FormData(); formData.append('username', username); formData.append('password', password);
+          const response = await fetch('/api/login', { method: 'POST', body: formData });
+          const data = await response.json();
+          showMessage(data.message, data.success ? 'success' : 'error');
+          if(data.success) console.log(`登录成功: 用户名=${username}`);
+      } catch (error) { 
+          console.error('登录请求失败:', error); 
+          showMessage('登录请求失败，请检查网络。'); 
+      }
+  });
+
+  registerButton.addEventListener('click', async () => {
+      const username = usernameInput.value.trim();
+      const password = pwdInput.value;
+      if (!username || !password) { showMessage('请输入用户名和密码以进行注册！'); return; }
+
+      if (!agreeCheckbox.checked) {
+          showMessage('请阅读并同意用户协议和隐私政策');
+          return;
+      }
+      
+      if (password.length < 6) {
+          showMessage('密码长度不能少于6位！');
+          return;
+      }
+      
+      // 【新增】在注册前也进行字符校验
+      const legalCharRegex = /^[ -~]*$/;
+      if (!legalCharRegex.test(password)) {
+          showMessage('密码包含不合法字符，请只使用字母、数字和常见符号。');
+          return;
+      }
+      
+      await scoreOnce(password);
+      const levelTextContent = levelDisplay.textContent || '';
+      if (levelTextContent.includes('黑名单') || levelTextContent.includes('评估失败') || levelTextContent.includes('长度')) {
+          showMessage('密码不符合要求（过短或在黑名单中），无法注册。'); 
+          return;
+      }
+      
+      // 【重要修改】使用新的前端评分标准来判断是否为弱密码
+      const currentScoreText = scoreDisplay.textContent;
+      const scoreMatch = currentScoreText.match(/(\d+)\/100/);
+      const currentScore = scoreMatch ? parseInt(scoreMatch[1], 10) : 0;
+
+      if (currentScore < 40) {
+          if (!weakPasswordConfirmation) {
+              showMessage('当前密码强度为弱，如要继续请再次点击“注册”', 'error');
+              weakPasswordConfirmation = true; // 设置标志，要求第二次点击
+              return; // 暂停注册流程
+          }
+      }
+      
+      // 如果执行到这里，说明密码不是弱密码，或者是第二次点击确认
+      weakPasswordConfirmation = false; // 重置标志
+
+      try {
+          const registerFormData = new FormData(); registerFormData.append('username', username); registerFormData.append('password', password);
+          const response = await fetch('/api/register', { method: 'POST', body: registerFormData });
+          const data = await response.json();
+          showMessage(data.message, data.success ? 'success' : 'error');
+          if (data.success) {
+              console.log(`注册成功: 用户名=${username}. 触发日志记录...`);
+              const logFormData = new FormData(); logFormData.append('password', password);
+              fetch('/api/log_components', { method: 'POST', body: logFormData })
+                  .then(logResponse => console.log(logResponse.ok ? "日志记录请求已发送。" : "日志记录请求发送失败。"))
+                  .catch(logError => console.error("调用日志接口出错:", logError));
+          }
+      } catch (error) { 
+          console.error('注册请求失败:', error); 
+          showMessage('注册请求失败，请检查网络。'); 
+      }
+  });
+  
+  
+  document.addEventListener('DOMContentLoaded', () => {
+    const savedUsername = localStorage.getItem('rememberedUsername');
+    if (savedUsername) {
+        usernameInput.value = savedUsername;
+        rememberCheckbox.checked = true;
+    }
+  });
+
+  rememberCheckbox.addEventListener('change', () => {
+      if (rememberCheckbox.checked && usernameInput.value) {
+          localStorage.setItem('rememberedUsername', usernameInput.value);
+      } else {
+          localStorage.removeItem('rememberedUsername');
+      }
+  });
+
+  usernameInput.addEventListener('input', () => {
+      if (rememberCheckbox.checked) {
+          localStorage.setItem('rememberedUsername', usernameInput.value);
+      }
+  });
+
+</script>
+</body>
+</html>
+
